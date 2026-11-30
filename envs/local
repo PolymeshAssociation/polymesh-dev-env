@@ -1,15 +1,15 @@
 COMPOSE_PROJECT_NAME=polymesh
 
-POLYMESH_CHAIN_IMAGE=polymeshassociation/polymesh:8.0.2-testnet-debian
+POLYMESH_CHAIN_IMAGE=polymeshassociation/polymesh:8.2.1-testnet-debian
 POLYMESH_CHAIN_WS_PORT=9944
 POLYMESH_CHAIN_RPC_PORT=9933
 POLYMESH_CHAIN_P2P_PORT=30333
 
-POLYMESH_REST_API_IMAGE=polymeshassociation/polymesh-rest-api:v9.0.0-alpha.1
+POLYMESH_REST_API_IMAGE=polymeshassociation/polymesh-rest-api:v9.0.0
 POLYMESH_REST_API_LOCAL_SM_PORT=3004
 POLYMESH_REST_API_VAULT_SM_PORT=3005
 
-POLYMESH_SUBQUERY_IMAGE=polymeshassociation/polymesh-subquery:v19.7.0-alpha.2
+POLYMESH_SUBQUERY_IMAGE=polymeshassociation/polymesh-subquery:v19.7.1
 
 POLYMESH_SUBQUERY_GRAPHQL_IMAGE=onfinality/subql-query:v2.25.0
 POLYMESH_SUBQUERY_GRAPHQL_PORT=3000
