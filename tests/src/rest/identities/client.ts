@@ -21,6 +21,10 @@ export class Identities {
     return this.client.post(`/authorizations/${id}/accept`, { ...params });
   }
 
+  public async getTrustingAssets(did: string): Promise<ResultSet<string>> {
+    return this.client.get(`/identities/${did}/trusting-assets`);
+  }
+
   public async getPendingAuthorizations(
     id: string,
     type?: AuthorizationType
@@ -80,15 +84,12 @@ export class Identities {
   public async registerIdentity(
     params: { targetAccount: string; createCdd?: boolean; expiry?: Date } & TxBase
   ): Promise<PostResult & { identity?: { did: string } }> {
-    return this.client.post(
-      '/identities/register',
-      params as unknown as Record<string, unknown>
-    );
+    return this.client.post('/identities/register', params as unknown as Record<string, unknown>);
   }
 
-  public async registerDid(params: { targetAccount: string } & TxBase): Promise<
-    PostResult & { identity?: { did: string } }
-  > {
+  public async registerDid(
+    params: { targetAccount: string } & TxBase
+  ): Promise<PostResult & { identity?: { did: string } }> {
     return this.client.post(
       '/identities/register-did',
       params as unknown as Record<string, unknown>

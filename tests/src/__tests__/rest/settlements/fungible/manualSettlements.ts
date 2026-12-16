@@ -254,10 +254,12 @@ describe('Settlements - REST API (Manual Settlement Flow)', () => {
       results: expect.arrayContaining([
         expect.objectContaining({
           identity: issuer.did,
+          portfolio: expect.objectContaining({ did: issuer.did }),
           status: 'Affirmed',
         }),
         expect.objectContaining({
           identity: investor.did,
+          portfolio: expect.objectContaining({ did: investor.did }),
           status: 'Affirmed',
         }),
       ]),

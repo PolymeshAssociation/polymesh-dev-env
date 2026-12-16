@@ -103,6 +103,14 @@ export class RestClient {
     return payload;
   }
 
+  public async getTransactionDetails<T = Record<string, unknown>>(txHash: string): Promise<T> {
+    return this.get(`/transactions/${txHash}/details`);
+  }
+
+  public async submitTransaction<T = unknown>(body: Record<string, unknown>): Promise<T> {
+    return this.post('/transactions/submit', body);
+  }
+
   public async pingForTransaction(txHash: string, times: number): Promise<unknown> {
     const url = new URL(`/transactions/${txHash}/details`, this.baseUrl).href;
 

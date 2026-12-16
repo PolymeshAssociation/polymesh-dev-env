@@ -320,4 +320,15 @@ export class Assets {
       `/assets/${asset}/permission-groups/check-permissions?${searchParams.toString()}`
     );
   }
+
+  public async getOperations(
+    asset: string,
+    query: { size?: number; start?: number } = {}
+  ): Promise<ResultSet<{ did: string; event: Record<string, unknown> }> & { next: string | null }> {
+    const searchParams = new URLSearchParams(
+      Object.entries(query).map(([key, value]) => [key, String(value)])
+    ).toString();
+
+    return this.client.get(`/assets/${asset}/operations${searchParams ? `?${searchParams}` : ''}`);
+  }
 }
