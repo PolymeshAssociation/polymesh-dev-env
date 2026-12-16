@@ -21,6 +21,7 @@ Optional services are grouped into compose profiles:
 ## Default mode workflow
 
 ```sh
+export COMPOSE_ENV=envs/local
 yarn test:start      # starts environment with --profile rest-api
 yarn test:run        # runs integration tests
 yarn test:stop       # stops environment, keeping volumes
@@ -48,5 +49,10 @@ yarn test:stop       # stops the environment, whichever profiles it used
   the existing state; `test:stop:clean` removes them. Calling `stop-env.sh`
   directly, the flag is `--volumes` (or `-v`).
 - EVM tooling is only expected on chain v8+ presets.
-- The suite requires a **chain v8 preset** (`envs/8.0`, `envs/8.1`, `envs/8.2`, `envs/latest`). The Polymesh SDK dropped v7
-  support in v31 and throws on connecting to a v7 node, so `envs/7.2` can no longer be used here.
+- The suite uses SDK v32, which needs **Polymesh SubQuery v20.0.0-alpha.5 or later** and a REST API built on
+  SDK v32. Only `envs/local` has both, so run it with `COMPOSE_ENV=envs/local`, as CI does. With an older
+  middleware the SDK only logs a warning when it connects, and then every read from the middleware fails.
+- SubQuery v20 indexes into a schema that v19 can't migrate to. When moving a preset from v19 to v20, start
+  from empty volumes: run `yarn test:stop:clean` first.
+- The suite needs chain v8: SDK v31 dropped v7 and throws on connecting to a v7 node, so `envs/7.2` can no
+  longer be used here.

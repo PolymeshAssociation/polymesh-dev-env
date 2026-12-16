@@ -154,6 +154,9 @@ services:
       POLYMESH_MIDDLEWARE_V2_URL: ${REST_MIDDLEWARE_URL:-http://subquery-graphql:3000}
       AUTH_STRATEGY: 'open'
       DEVELOPER_UTILS: true
+      # Signs webhook notifications. The image runs in production mode, where the REST API
+      # refuses to start without one. A fixed value is fine for a local dev environment only
+      NOTIFICATIONS_LEGITIMACY_SECRET: ${POLYMESH_REST_API_NOTIFICATIONS_SECRET:-dev-env-insecure-secret}
       VAULT_URL: 'http://vault:8200/v1/transit'
     healthcheck:
       test:
@@ -215,6 +218,9 @@ services:
       LOCAL_MNEMONICS: '//Alice,//Bob,//Charlie'
       AUTH_STRATEGY: 'open'
       DEVELOPER_UTILS: true
+      # Signs webhook notifications. The image runs in production mode, where the REST API
+      # refuses to start without one. A fixed value is fine for a local dev environment only
+      NOTIFICATIONS_LEGITIMACY_SECRET: ${POLYMESH_REST_API_NOTIFICATIONS_SECRET:-dev-env-insecure-secret}
     healthcheck:
       test:
         [
