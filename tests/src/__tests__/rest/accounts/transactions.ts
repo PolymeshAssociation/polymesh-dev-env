@@ -70,11 +70,16 @@ describe('Account transactions', () => {
     const details = await restClient.getTransactionDetails<RestErrorResult>(txHash);
 
     /*
-      Known defect (SDK 32.0.0-beta.5, chain 8.2.1). `network.getTransactionByHash` asks the chain
-      for the fee with `transactionPaymentApi.queryInfo` at the block that included the extrinsic,
-      and the runtime traps there, so every lookup fails: SDK 31 answered a 500 and SDK 32 a 404,
-      although the middleware has the extrinsic (the test above finds it). When this is fixed the
-      assertion will start failing: replace it with
+      Known defects (the SDK v32 REST API, SDK 32.0.0-beta.5, chain 8.2.1). Two bugs
+      stand in the way, one behind the other:
+
+      - The REST API strips the hash's `0x` prefix before asking the SDK, but the middleware stores
+        extrinsic hashes with it, so the lookup matches nothing and answers 404.
+      - With that fixed, the SDK finds the transaction but its gas fee call traps on chain, and the
+        REST API answers 500.
+
+      Both have fixes raised. Once a REST API release carries both, this assertion will start
+      failing: replace it with
 
         expect(details).toEqual(
           expect.objectContaining({
