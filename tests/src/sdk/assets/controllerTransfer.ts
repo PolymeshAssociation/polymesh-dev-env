@@ -204,13 +204,15 @@ export const nonFungibleAssetControllerTransfer = async (
 
   let heldByIssuer = assetHolders.data.find(({ identity }) => identity.isEqual(signerIdentity));
   assert(heldByIssuer);
-  expect(heldByIssuer.nfts.length).toEqual(1);
-  expect(heldByIssuer.nfts[0].id.eq(nft.id));
+  expect(heldByIssuer.nftCount.toNumber()).toEqual(1);
+  const issuerNfts = await signerIdentity.getHeldNftsOfCollection({ collection });
+  expect(issuerNfts.data.map(({ id }) => id.toString())).toEqual([nft.id.toString()]);
 
   let heldByCounterParty = assetHolders.data.find(({ identity }) => identity.did === targetDid);
   assert(heldByCounterParty);
-  expect(heldByCounterParty.nfts.length).toEqual(1);
-  expect(heldByCounterParty.nfts[0].id.eq(nft2.id));
+  expect(heldByCounterParty.nftCount.toNumber()).toEqual(1);
+  const counterPartyNfts = await heldByCounterParty.identity.getHeldNftsOfCollection({ collection });
+  expect(counterPartyNfts.data.map(({ id }) => id.toString())).toEqual([nft2.id.toString()]);
 
   const createPortfolioTx = await sdk.identities.createPortfolio({
     name: 'PORTFOLIO',
@@ -232,7 +234,7 @@ export const nonFungibleAssetControllerTransfer = async (
 
   heldByIssuer = assetHolders2.data.find(({ identity }) => identity.isEqual(signerIdentity));
   assert(heldByIssuer);
-  expect(heldByIssuer.nfts.length).toEqual(2);
+  expect(heldByIssuer.nftCount.toNumber()).toEqual(2);
 
   heldByCounterParty = assetHolders2.data.find(({ identity }) => identity.did === targetDid);
   expect(heldByCounterParty).toBeUndefined();

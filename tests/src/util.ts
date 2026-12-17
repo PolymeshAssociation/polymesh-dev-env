@@ -87,6 +87,34 @@ export const awaitMiddlewareSynced = async (
 };
 
 /**
+ * Waits for the middleware to index the chain's latest block, for a step whose transaction is
+ * run inside a helper and so is not at hand
+ *
+ * @param sdk - The Polymesh SDK instance
+ * @param retries - The number of times to retry checking the middleware
+ * @param delay - The delay in milliseconds between retries
+ */
+export const awaitMiddlewareAtLatestBlock = async (
+  sdk: Polymesh,
+  retries = 15,
+  delay = 2000
+): Promise<void> => {
+  const latestBlock = await sdk.network.getLatestBlock();
+
+  for (let i = 0; i < retries; i++) {
+    const metadata = await sdk.network.getMiddlewareMetadata();
+
+    if (metadata?.lastProcessedHeight.gte(latestBlock)) {
+      return;
+    }
+
+    await sleep(delay);
+  }
+
+  throw new Error(`Middleware has not reached block ${latestBlock} after ${retries} attempts`);
+};
+
+/**
  * Waits for the middleware to sync up to the block upto the block number of last transaction received from REST API
  *
  * @param result - result containing list of transactions

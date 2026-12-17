@@ -259,6 +259,8 @@ describe('Dividend Distributions', () => {
         expect.objectContaining({ did: holder.did, amount: expect.any(String) }),
       ]),
     });
+    // reclaiming what was left is not a payment, so the agent who reclaimed it is not listed
+    expect(result.results.map(({ did }) => did)).not.toContain(issuer.did);
   });
 
   it('should be able to create another dividend distribution', async () => {

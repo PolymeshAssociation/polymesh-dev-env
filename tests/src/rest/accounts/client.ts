@@ -1,5 +1,14 @@
 import { RestClient } from '~/rest/client';
 
+export interface ExtrinsicResult {
+  blockNumber: string;
+  extrinsicHash: string;
+  transactionTag: string;
+  address: string | null;
+  params: Record<string, unknown> | null;
+  success: boolean;
+}
+
 export class Accounts {
   constructor(private client: RestClient) {}
 
@@ -34,5 +43,22 @@ export class Accounts {
     frozen: string;
   }> {
     return this.client.get(`/accounts/${account}/balance`);
+  }
+
+  /**
+   * @param account - The account address whose signed extrinsics are to be fetched
+   * @returns A promise that resolves to the extrinsics, newest first
+   */
+  async getTransactions(
+    account: string,
+    query: { size?: number; start?: number } = {}
+  ): Promise<{ results: ExtrinsicResult[]; total: string }> {
+    const searchParams = new URLSearchParams(
+      Object.entries(query).map(([key, value]) => [key, String(value)])
+    ).toString();
+
+    return this.client.get(
+      `/accounts/${account}/transactions${searchParams ? `?${searchParams}` : ''}`
+    );
   }
 }

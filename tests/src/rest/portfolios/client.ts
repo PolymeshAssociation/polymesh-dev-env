@@ -58,9 +58,15 @@ export class Portfolios {
 
   public async getTransactionHistory(
     did: string,
-    portfolioId: string
+    portfolioId: string,
+    query: Record<string, string | number | boolean> = {}
   ): Promise<ResultSet<Record<string, unknown>>> {
-    return this.client.get(`/identities/${did}/portfolios/${portfolioId}/transactions`);
+    const searchParams = new URLSearchParams(
+      Object.entries(query).map(([key, value]) => [key, String(value)])
+    ).toString();
+    const suffix = searchParams ? `?${searchParams}` : '';
+
+    return this.client.get(`/identities/${did}/portfolios/${portfolioId}/transactions${suffix}`);
   }
 
   public async quitCustody(did: string, portfolioId: string, txBase: TxBase): Promise<PostResult> {

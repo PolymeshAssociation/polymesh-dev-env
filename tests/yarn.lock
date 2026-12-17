@@ -1380,17 +1380,19 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@polymeshassociation/polymesh-sdk@npm:31.0.0":
-  version: 31.0.0
-  resolution: "@polymeshassociation/polymesh-sdk@npm:31.0.0"
+"@polymeshassociation/polymesh-sdk@npm:32.0.0-beta.5":
+  version: 32.0.0-beta.5
+  resolution: "@polymeshassociation/polymesh-sdk@npm:32.0.0-beta.5"
   dependencies:
     "@apollo/client": "npm:^3.8.1"
     "@polkadot/api": "npm:16.5.2"
+    "@polkadot/rpc-core": "npm:16.5.2"
+    "@polkadot/types": "npm:16.5.2"
+    "@polkadot/types-codec": "npm:16.5.2"
     "@polkadot/util": "npm:13.5.9"
     "@polkadot/util-crypto": "npm:13.5.9"
-    "@polymeshassociation/polymesh-types": "npm:^7.5.0"
-    bignumber.js: "npm:9.0.1"
-    cross-fetch: "npm:^4.0.0"
+    "@polymeshassociation/polymesh-types": "npm:^7.6.0"
+    bignumber.js: "npm:^9.0.1"
     dayjs: "npm:1.11.9"
     graphql: "npm:^16.8.0"
     graphql-tag: "npm:2.12.6"
@@ -1400,20 +1402,20 @@ __metadata:
     semver: "npm:^7.5.4"
     ts-morph: "npm:^25.0.1"
     ws: "npm:^8.18.3"
-  checksum: 10c0/9c74bb0a6be7e0c528edb4d4d35f8841d3e754e1fdae694749ee461d9b833e200c62c2563baf3c549cb0434588f91079afc3a53c8ea60e6c009b18b265b91815
+  checksum: 10c0/690b6f5515d537c4116556c4a140e59c8d89b58a7499f7c701eea2c9fed7db261fafa51272d82a5f06f0d39376ee8704cf0f5ea3cd7c74dd6584876d5fa38d97
   languageName: node
   linkType: hard
 
-"@polymeshassociation/polymesh-types@npm:^7.5.0":
-  version: 7.5.0
-  resolution: "@polymeshassociation/polymesh-types@npm:7.5.0"
+"@polymeshassociation/polymesh-types@npm:^7.6.0":
+  version: 7.9.0
+  resolution: "@polymeshassociation/polymesh-types@npm:7.9.0"
   dependencies:
     "@polkadot/api": "npm:16.5.2"
     "@polkadot/api-base": "npm:16.5.2"
     "@polkadot/rpc-core": "npm:16.5.2"
     "@polkadot/types": "npm:16.5.2"
     "@polkadot/types-codec": "npm:16.5.2"
-  checksum: 10c0/cdb8191954e864e5eee65aca83205b6e2e002c7bcf78b6bc6a24d101bc09e0d904d7015a08dd3734cdead839bc457b9acb884d5799fae73a52ab4de131d7c03c
+  checksum: 10c0/7b2465f7baa5cb78550d686195ddf35254019aabef8ed8529830c6fe4b72ae9e5ffa1fe62ffff012ef3ee217ed89a5f6008a8a3d75d078e108f5d84eb25e1fc0
   languageName: node
   linkType: hard
 
@@ -2357,10 +2359,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"bignumber.js@npm:9.0.1":
-  version: 9.0.1
-  resolution: "bignumber.js@npm:9.0.1"
-  checksum: 10c0/1d1aade64dc5d6cf1ebd226ef3030ebdb505d40d74f20e35069150007d1e747c8f746601a3452330ac88105f4288644236d7f4925654777e8511d5ebb9fbf760
+"bignumber.js@npm:^9.0.1":
+  version: 9.3.1
+  resolution: "bignumber.js@npm:9.3.1"
+  checksum: 10c0/61342ba5fe1c10887f0ecf5be02ff6709271481aff48631f86b4d37d55a99b87ce441cfd54df3d16d10ee07ceab7e272fc0be430c657ffafbbbf7b7d631efb75
   languageName: node
   linkType: hard
 
@@ -2760,7 +2762,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"cross-fetch@npm:^4.0.0, cross-fetch@npm:^4.1.0":
+"cross-fetch@npm:^4.1.0":
   version: 4.1.0
   resolution: "cross-fetch@npm:4.1.0"
   dependencies:
@@ -6401,7 +6403,7 @@ __metadata:
   resolution: "polymesh-dev-env@workspace:."
   dependencies:
     "@polymeshassociation/local-signing-manager": "npm:^4.1.1"
-    "@polymeshassociation/polymesh-sdk": "npm:31.0.0"
+    "@polymeshassociation/polymesh-sdk": "npm:32.0.0-beta.5"
     "@types/jest": "npm:^29.5.14"
     "@types/node": "npm:^22.15.17"
     "@typescript-eslint/eslint-plugin": "npm:4.29.0"

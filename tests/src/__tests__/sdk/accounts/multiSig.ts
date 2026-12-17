@@ -1,8 +1,17 @@
 import { LocalSigningManager } from '@polymeshassociation/local-signing-manager';
 import { BigNumber, Polymesh } from '@polymeshassociation/polymesh-sdk';
-import { Account, MultiSig, TransactionStatus } from '@polymeshassociation/polymesh-sdk/types';
+import {
+  Account,
+  ErrorCode,
+  MultiSig,
+  MultiSigProposal,
+  ProposalStatus,
+  TransactionStatus,
+} from '@polymeshassociation/polymesh-sdk/types';
+import assert from 'assert';
 
 import { TestFactory } from '~/helpers';
+import { awaitMiddlewareAtLatestBlock, awaitMiddlewareSynced } from '~/util';
 
 let factory: TestFactory;
 const handles = ['creator'];
@@ -94,8 +103,82 @@ describe('multiSig', () => {
   });
 
   it('should fetch historical proposals from middleware', async () => {
+    await awaitMiddlewareAtLatestBlock(sdk);
+
     const historicalProposals = await multiSig.getHistoricalProposals();
 
     expect(historicalProposals.data.length).toEqual(1);
+
+    const [executed] = historicalProposals.data;
+
+    expect(executed.status).toEqual(ProposalStatus.Successful);
+    expect(executed.txTag).toEqual('portfolio.createPortfolio');
+    // the middleware's encoding: an object keyed by argument name, not a JSON string
+    expect(executed.args).toEqual({ name: 'MultiSig Portfolio' });
+    expect(executed.creator?.address).toEqual(signerOne.address);
+    expect(
+      executed.votes.map(({ signer }) => ('address' in signer ? signer.address : signer.did)).sort()
+    ).toEqual([signerOne.address, signerTwo.address].sort());
+    expect(executed.failureReason).toBeNull();
+    expect(executed.updatedAt.blockNumber.gte(executed.createdAt.blockNumber)).toBe(true);
+  });
+
+  describe('a proposal a change to the MultiSig invalidates', () => {
+    let openProposal: MultiSigProposal;
+
+    beforeAll(async () => {
+      const createPortfolio = await sdk.identities.createPortfolio(
+        { name: 'Invalidated Portfolio' },
+        { signingAccount: signerOne }
+      );
+      openProposal = await createPortfolio.runAsProposal();
+
+      // lowering the signatures required invalidates every open proposal. Without an admin, only
+      // the MultiSig itself can change it, so the change is a proposal of its own
+      const modify = await multiSig.modify(
+        { requiredSignatures: new BigNumber(1) },
+        { signingAccount: signerOne }
+      );
+      const modifyProposal = await modify.runAsProposal();
+
+      const approveModify = await modifyProposal.approve({ signingAccount: signerTwo });
+      await approveModify.run();
+      assert(approveModify.isSuccess);
+
+      await awaitMiddlewareSynced(approveModify, sdk);
+    });
+
+    it('should report it as Invalid', async () => {
+      const { status } = await openProposal.details();
+
+      expect(status).toEqual(ProposalStatus.Invalid);
+    });
+
+    it('should refuse a vote on it before signing', async () => {
+      await expect(openProposal.approve({ signingAccount: signerTwo })).rejects.toMatchObject({
+        code: ErrorCode.UnmetPrerequisite,
+      });
+    });
+
+    it('should filter historical proposals by status', async () => {
+      const [invalid, successful, all] = await Promise.all([
+        multiSig.getHistoricalProposals({ status: ProposalStatus.Invalid }),
+        multiSig.getHistoricalProposals({ status: ProposalStatus.Successful }),
+        multiSig.getHistoricalProposals(),
+      ]);
+
+      expect(invalid.data).toHaveLength(1);
+      expect(invalid.data[0].proposal.id).toEqual(openProposal.id);
+      expect(invalid.data[0].args).toEqual({ name: 'Invalidated Portfolio' });
+      // the portfolio created at the start and the change to the signatures required
+      expect(successful.data).toHaveLength(2);
+      // newest first
+      expect(all.data.map(({ status }) => status)).toEqual([
+        ProposalStatus.Successful,
+        ProposalStatus.Invalid,
+        ProposalStatus.Successful,
+      ]);
+      expect(all.data[0].txTag).toEqual('multiSig.changeSigsRequired');
+    });
   });
 });

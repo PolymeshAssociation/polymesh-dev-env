@@ -123,11 +123,19 @@ describe('Create and trading an NFT', () => {
   it('should allow to get affirmations', async () => {
     const result = await restClient.settlements.getAffirmations(instructionId);
 
+    expect(result.results).toHaveLength(2);
     expect(result).toMatchObject({
       results: expect.arrayContaining([
         expect.objectContaining({
           identity: issuer.did,
+          portfolio: expect.objectContaining({ did: issuer.did }),
           status: 'Affirmed',
+        }),
+        // every Portfolio on the legs is listed, the receiver's included
+        expect.objectContaining({
+          identity: collector.did,
+          portfolio: expect.objectContaining({ did: collector.did }),
+          status: expect.any(String),
         }),
       ]),
     });
