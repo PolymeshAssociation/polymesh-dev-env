@@ -56,3 +56,57 @@ yarn test:stop       # stops the environment, whichever profiles it used
   from empty volumes: run `yarn test:stop:clean` first.
 - The suite needs chain v8: SDK v31 dropped v7 and throws on connecting to a v7 node, so `envs/7.2` can no
   longer be used here.
+
+## Direct SubQuery checks
+
+Some flows also query the SubQuery GraphQL API directly (`GRAPHQL_URL`, `http://localhost:3000` by
+default), for data the SDK doesn't read and for the query features the SDK doesn't use: filters,
+ordering, cursor pagination and aggregates. The helpers are in `src/helpers/subquery.ts`:
+
+- `subquery(query, variables)` sends a query and throws on any GraphQL error.
+- `expectConsistentPaging(...)` pages through a connection forwards and backwards, and checks both
+  walks against one unpaged read: the same rows in the same order, nothing twice, and the same
+  `totalCount` on every page.
+- `expectOrdered(values, direction)` checks a column's order.
+
+Every query filters on rows the test created itself, such as its asset or its accounts, so suites
+running at the same time don't see each other's data. Each check waits for the indexer to reach
+the chain's latest block first.
+
+These flows have them:
+
+| Flow | Entities checked |
+| --- | --- |
+| `sdk/identities/registerDid` | `Identity`, `Account`, `IdentityKey` (the primary key's open interval) |
+| `sdk/identities/manageSecondaryKeys` | `IdentityKey` (join, permissions change, removal), `Account` once unlinked |
+| `sdk/assets/createAsset` | `Asset`, `AssetDocument` (paging, ordering, filters) |
+| `sdk/assets/manageMetadata` | `AssetMetadata` (paging, scope ordering, lock and value filters), `GlobalMetadataKey` |
+| `sdk/accounts/balance` | `AccountBalance` rollups, `PolyxEntry` (paging, ordering, filters, `aggregates`) |
+| `sdk/assets/transferFunds` | `AssetTransaction` (paging, ordering, filters, `groupedAggregates`, NFT ids) |
+
+### Future checks
+
+Entities the existing flows already create, which no test reads yet:
+
+| Flow | Entities |
+| --- | --- |
+| `fundingRound` | `Funding`: running `totalFundingAmount`, ordered by event |
+| `addAssetAgent`, `permissionGroups` | `AgentGroup`, `AgentGroupMembership` |
+| `manageCheckpoints` | `Checkpoint` (`totalSupply`), `CheckpointSchedule` (`removedEvent`) |
+| `manageCAA`, `manageDistributions` | `CorporateAction`: kind, targets, withholding, checkpoint |
+| `createSto` | `Sto`, `Venue` |
+| settlements | `Venue` signers, `InstructionParty` (`isMediator`), `AssetMandatoryMediator`, `OffChainReceipt` |
+| compliance, transfer restrictions | `Compliance`, `TransferCompliance`, `TransferComplianceExemption`, `StatType` |
+| `manageNft`, `nfts` | `Nft`, `NftApproval`, `NftOperatorApproval` |
+| `multiSig` | `MultiSig`, `MultiSigSigner` (status after `modify`), `MultiSigAdmin` |
+| `subsidy` | `Subsidy`: `isAccepted`, `isRemoved`, `totalDebited` |
+| `tickerReservation` | `TickerReservation`, linked to its asset once created |
+
+Two checks that need no flow of their own:
+
+- `indexerAnomalies` should be empty after a run. On a clean test chain any anomaly is an indexer
+  bug, so one assertion covers every handler.
+- `subqueryVersions` should report the version the preset pins.
+
+No local flow creates `Confidential*`, `CorporateBallot`, `Proposal`, `BridgeEvent` or
+`EvmTransaction` rows, so those need new flows before they can be checked.

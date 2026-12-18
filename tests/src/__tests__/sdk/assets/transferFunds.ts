@@ -9,12 +9,14 @@ import {
   NumberedPortfolio,
   ReceiverAffirmationRequirement,
 } from '@polymeshassociation/polymesh-sdk/types';
+import { uuidToHex } from '@polymeshassociation/polymesh-sdk/utils';
 
 import { TestFactory } from '~/helpers';
+import { connectionQuery, expectConsistentPaging, expectOrdered, subquery } from '~/helpers/subquery';
 import { createAsset } from '~/sdk/assets/createAsset';
 import { createNftCollection } from '~/sdk/assets/createNftCollection';
 import { createPortfolio } from '~/sdk/identities/portfolios';
-import { randomNonce } from '~/util';
+import { awaitMiddlewareAtLatestBlock, randomNonce } from '~/util';
 
 let factory: TestFactory;
 
@@ -26,6 +28,7 @@ describe('transferFunds', () => {
   let senderPortfolio: NumberedPortfolio;
   let receiver: Identity;
   let receiverAddress: string;
+  let affirmedInstructionId: string;
 
   const amount = new BigNumber(10);
 
@@ -160,6 +163,7 @@ describe('transferFunds', () => {
     }
 
     await expect(instruction.isPending()).resolves.toBe(true);
+    affirmedInstructionId = instruction.id.toString();
 
     const affirmTx = await instruction.affirm({}, { signingAccount: receiverAddress });
     await affirmTx.run();
@@ -210,4 +214,170 @@ describe('transferFunds', () => {
 
     expect(holdings[0].free.map(({ id }) => id.toNumber())).toContain(1);
   });
+
+  /*
+    After its issuance the asset moved once inside the sender's Identity and twice to the receiver.
+    The transfer the receiver had to affirm moved nothing: `transferFunds` creates a manually
+    settled Instruction, which waits to be executed once both sides affirm, and nothing executes it
+  */
+  describe('SubQuery', () => {
+    interface AssetMovement {
+      id: string;
+      amount: string;
+      eventId: string;
+      fromIdentityId: string | null;
+      toIdentityId: string | null;
+      toPortfolioId: string | null;
+      isInternalTransfer: boolean | null;
+      instructionId: string | null;
+      instructionMemo: string | null;
+    }
+
+    const micro = (units: BigNumber): string => units.shiftedBy(6).toFixed(0);
+
+    beforeAll(async () => {
+      await awaitMiddlewareAtLatestBlock(sdk);
+    });
+
+    it("should page through the asset's movements in the order they happened", async () => {
+      const movements = await expectConsistentPaging<AssetMovement>(
+        connectionQuery(
+          'assetTransactions',
+          'id amount eventId fromIdentityId toIdentityId toPortfolioId isInternalTransfer instructionId instructionMemo',
+          'filter: { assetId: { equalTo: $assetId } }, orderBy: [CREATED_EVENT_ID_ASC]',
+          '$assetId: String!'
+        ),
+        'assetTransactions',
+        { assetId: uuidToHex(asset.id) },
+        2
+      );
+
+      expect(movements).toHaveLength(4);
+
+      const [issuance, internal, ...toReceiver] = movements;
+
+      expect(issuance).toEqual(
+        expect.objectContaining({
+          amount: micro(new BigNumber(1000)),
+          eventId: 'Issued',
+          fromIdentityId: null,
+          toIdentityId: sender.did,
+        })
+      );
+      expect(internal).toEqual(
+        expect.objectContaining({
+          amount: micro(amount),
+          fromIdentityId: sender.did,
+          toIdentityId: sender.did,
+          toPortfolioId: `${sender.did}/${senderPortfolio.id.toString()}`,
+          isInternalTransfer: true,
+        })
+      );
+      toReceiver.forEach((movement) =>
+        expect(movement).toEqual(
+          expect.objectContaining({
+            amount: micro(amount),
+            fromIdentityId: sender.did,
+            toIdentityId: receiver.did,
+          })
+        )
+      );
+      expect(toReceiver).toHaveLength(2);
+      expect(toReceiver.map(({ instructionId }) => instructionId)).not.toContain(
+        affirmedInstructionId.padStart(10, '0')
+      );
+
+      // affirmed by both sides, but never executed
+      const { instructions } = await subquery<{
+        instructions: { nodes: { status: string; type: string; memo: string }[] };
+      }>(
+        `query AffirmedInstruction($id: String!) {
+          instructions(filter: { id: { equalTo: $id } }) {
+            nodes { status type memo }
+          }
+        }`,
+        { id: affirmedInstructionId.padStart(10, '0') }
+      );
+
+      expect(instructions.nodes).toEqual([
+        { status: 'Created', type: 'SettleManual', memo: 'awaiting affirmation' },
+      ]);
+    });
+
+    it("should filter, order and aggregate the asset's movements", async () => {
+      const { byAmount, toReceiver, transfersOnly, internalOnly, perReceiver } = await subquery<{
+        byAmount: { nodes: { amount: string }[] };
+        toReceiver: { totalCount: number };
+        transfersOnly: { totalCount: number };
+        internalOnly: { totalCount: number };
+        perReceiver: { groupedAggregates: { keys: string[]; sum: { amount: string } }[] };
+      }>(
+        `query Movements($assetId: String!, $receiver: String!, $issued: BigFloat!) {
+          byAmount: assetTransactions(
+            filter: { assetId: { equalTo: $assetId } }
+            orderBy: [AMOUNT_DESC, CREATED_EVENT_ID_ASC]
+          ) {
+            nodes { amount }
+          }
+          toReceiver: assetTransactions(
+            filter: { assetId: { equalTo: $assetId }, toIdentityId: { equalTo: $receiver } }
+          ) {
+            totalCount
+          }
+          transfersOnly: assetTransactions(
+            filter: { assetId: { equalTo: $assetId }, amount: { lessThan: $issued } }
+          ) {
+            totalCount
+          }
+          internalOnly: assetTransactions(
+            filter: { assetId: { equalTo: $assetId }, isInternalTransfer: { equalTo: true } }
+          ) {
+            totalCount
+          }
+          perReceiver: assetTransactions(
+            filter: { assetId: { equalTo: $assetId }, fromIdentityId: { isNull: false } }
+          ) {
+            groupedAggregates(groupBy: [TO_IDENTITY_ID]) {
+              keys
+              sum { amount }
+            }
+          }
+        }`,
+        { assetId: uuidToHex(asset.id), receiver: receiver.did, issued: micro(new BigNumber(1000)) }
+      );
+
+      expectOrdered(
+        byAmount.nodes.map((node) => node.amount),
+        'desc'
+      );
+      expect(byAmount.nodes[0].amount).toBe(micro(new BigNumber(1000)));
+      expect(toReceiver.totalCount).toBe(2);
+      expect(transfersOnly.totalCount).toBe(3);
+      expect(internalOnly.totalCount).toBe(1);
+      expect(
+        Object.fromEntries(perReceiver.groupedAggregates.map(({ keys, sum }) => [keys[0], sum.amount]))
+      ).toEqual({
+        [sender.did]: micro(amount),
+        [receiver.did]: micro(amount.times(2)),
+      });
+    });
+
+    it('should record the NFT transfer with its token id', async () => {
+      const { assetTransactions } = await subquery<{
+        assetTransactions: { nodes: { nftIds: string[]; toIdentityId: string }[] };
+      }>(
+        `query NftMovements($assetId: String!, $receiver: String!) {
+          assetTransactions(
+            filter: { assetId: { equalTo: $assetId }, toIdentityId: { equalTo: $receiver } }
+          ) {
+            nodes { nftIds toIdentityId }
+          }
+        }`,
+        { assetId: uuidToHex(collection.id), receiver: receiver.did }
+      );
+
+      expect(assetTransactions.nodes).toEqual([{ nftIds: ['1'], toIdentityId: receiver.did }]);
+    });
+  });
 });
+
